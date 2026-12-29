@@ -62,7 +62,8 @@ async def test_uses_only_server_directory_and_magic(tmp_path, data, extension):
     assert set(directory.iterdir()) == {path, Path(second["path"])}
 
 
-async def test_telethon_cached_still_photo_without_network(tmp_path):
+@pytest.mark.parametrize("message_flag, chat_flag", [(False, False), (True, False), (False, True)])
+async def test_telethon_cached_still_photo_without_network(tmp_path, message_flag, chat_flag):
     data = b"\xff\xd8\xffimage"
     photo = t.Photo(
         1,
@@ -73,7 +74,8 @@ async def test_telethon_cached_still_photo_without_network(tmp_path):
         3,
         video_sizes=[t.VideoSize("v", 10, 10, 1024)],
     )
-    post = message(t.MessageMediaPhoto(photo=photo))
+    post = message(t.MessageMediaPhoto(photo=photo), noforwards=message_flag)
+    post._chat = t.Channel(30, "Group", t.ChatPhotoEmpty(), None, noforwards=chat_flag)
     result = await download(DownloadMethods(), post, tmp_path)
     path = Path(result["path"])
     assert path.suffix == ".jpg" and await asyncio.to_thread(path.read_bytes) == data
@@ -84,7 +86,7 @@ async def test_telethon_cached_still_photo_without_network(tmp_path):
     [
         document(media.MAX_BYTES + 1),
         document(0),
-        document(1, noforwards=True),
+        document(1, noforwards=True, ttl_period=2),
         document(1, ttl_period=2),
         message(t.MessageMediaPhoto(ttl_seconds=1)),
         message(t.MessageMediaContact("123", "", "", "", 3)),
@@ -101,13 +103,19 @@ async def test_reject_before_request(tmp_path, post):
     assert not list(tmp_path.iterdir())
 
 
-async def test_chat_noforwards_prevents_file_save(tmp_path):
-    client = Client(b"x")
-    post = document(1)
-    post._chat = t.Channel(30, "Group", t.ChatPhotoEmpty(), None, noforwards=True)
-    with pytest.raises(MediaError):
-        await download(client, post, tmp_path)
-    assert not client.called and not list(tmp_path.iterdir())
+@pytest.mark.parametrize("message_flag, chat_flag", [(True, False), (False, True), (True, True)])
+async def test_noforwards_video_download(tmp_path, message_flag, chat_flag):
+    data = b"\x00\x00\x00\x18ftypisom" + b"video"
+    video = t.Document(
+        30, 1, b"ref", None, "video/mp4", len(data), 1, [t.DocumentAttributeVideo(1, 16, 16)]
+    )
+    post = message(t.MessageMediaDocument(document=video), noforwards=message_flag)
+    post._chat = t.Channel(30, "Group", t.ChatPhotoEmpty(), None, noforwards=chat_flag)
+    result = await download(Client(data[:8], data[8:]), post, tmp_path)
+    path = Path(result["path"])
+    assert path.parent == tmp_path and path.suffix == ".mp4"
+    assert result["size"] == len(data)
+    assert await asyncio.to_thread(path.read_bytes) == data
 
 
 async def test_stream_limit_and_exact_boundary(tmp_path, monkeypatch):
