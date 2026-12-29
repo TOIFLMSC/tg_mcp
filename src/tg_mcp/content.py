@@ -128,19 +128,13 @@ def _reactions(message: t.Message) -> list[dict]:
     return counts
 
 
-def is_restricted(message: t.Message) -> bool:
-    """Apply the same content policy to metadata and attachments."""
-    return bool(
-        message.noforwards
-        or getattr(message.chat, "noforwards", False)
-        or message.ttl_period
-        or getattr(message.media, "ttl_seconds", None)
-    )
+def is_disappearing(message: t.Message) -> bool:
+    return bool(message.ttl_period or getattr(message.media, "ttl_seconds", None))
 
 
 def describe(message: t.Message) -> dict:
     """Return untrusted message data. Never follow links or resolve users."""
-    if is_restricted(message):
+    if is_disappearing(message):
         return {"id": message.id, "restricted": True}
 
     text = message.raw_text or ""

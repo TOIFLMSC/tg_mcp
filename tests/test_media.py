@@ -101,6 +101,15 @@ async def test_reject_before_request(tmp_path, post):
     assert not list(tmp_path.iterdir())
 
 
+async def test_chat_noforwards_prevents_file_save(tmp_path):
+    client = Client(b"x")
+    post = document(1)
+    post._chat = t.Channel(30, "Group", t.ChatPhotoEmpty(), None, noforwards=True)
+    with pytest.raises(MediaError):
+        await download(client, post, tmp_path)
+    assert not client.called and not list(tmp_path.iterdir())
+
+
 async def test_stream_limit_and_exact_boundary(tmp_path, monkeypatch):
     assert media.MAX_BYTES == 50 * 1024 * 1024
     monkeypatch.setattr(media, "MAX_BYTES", 3)

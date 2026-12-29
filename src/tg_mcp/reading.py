@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from telethon import functions, utils
 from telethon import types as t
 
-from .content import describe, is_restricted
+from .content import describe, is_disappearing
 from .links import Link, parse_link
 
 
@@ -53,8 +53,6 @@ async def discussion(client, peer, post):
                 and root.peer_id == t.PeerChannel(group.id)
                 and group.id != peer.channel_id
             ):
-                if group.noforwards or getattr(root, "noforwards", False):
-                    raise ReadError("Protected discussion.")
                 return utils.get_input_peer(group), root.id
     raise ReadError("No linked discussion accessible for this post.")
 
@@ -86,8 +84,8 @@ async def locate(catalog, ref: str, message_id: int | None = None) -> Target:
         ):
             raise ReadError("Message is outside the requested thread.")
         if link.comment_id:
-            if is_restricted(msg):
-                raise ReadError("Protected post.")
+            if is_disappearing(msg):
+                raise ReadError("Disappearing post.")
             peer, root = await discussion(client, peer, msg)
             msg = await one(client, peer, link.comment_id)
             if not in_thread(msg, root):
@@ -112,7 +110,7 @@ async def post_data(client, target: Target, album=True):
     if (
         album
         and msg.grouped_id
-        and not is_restricted(msg)
+        and not is_disappearing(msg)
         and not (target.link and target.link.single)
     ):
         ids = list(range(max(1, msg.id - 12), min(msg.id + 13, 2**31)))
@@ -169,8 +167,8 @@ async def page(
     root = topic_id
     origin = None
     if post:
-        if is_restricted(post.message):
-            raise ReadError("Protected post.")
+        if is_disappearing(post.message):
+            raise ReadError("Disappearing post.")
         origin = post.link
         if origin and origin.comment_id:
             raise ReadError("Use the original post link to read the discussion.")

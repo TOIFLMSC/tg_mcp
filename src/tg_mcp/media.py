@@ -9,7 +9,7 @@ from uuid import uuid4
 from telethon import TelegramClient, errors
 from telethon.tl import types as t
 
-from .content import is_restricted
+from .content import is_disappearing
 
 MAX_BYTES = 50 * 1024 * 1024
 
@@ -26,8 +26,10 @@ class _LimitedBuffer(BytesIO):
 
 
 def _target(message: t.Message) -> tuple[int, str | None]:
-    if is_restricted(message):
-        raise MediaError("Protected or disappearing media is unavailable.")
+    if is_disappearing(message):
+        raise MediaError("Disappearing media is unavailable.")
+    if message.noforwards or getattr(message.chat, "noforwards", False):
+        raise MediaError("Saving this attachment is disabled. Use get_post for its metadata.")
     media = message.media
     if isinstance(media, t.MessageMediaDocument) and isinstance(media.document, t.Document):
         return media.document.size, None

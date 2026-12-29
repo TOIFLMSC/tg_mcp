@@ -44,7 +44,6 @@ class Catalog:
                         "hash": chat.access_hash,
                         "names": discovery._names(chat),
                         "forum": bool(chat.forum),
-                        "protected": bool(chat.noforwards),
                     },
                 )
         return result

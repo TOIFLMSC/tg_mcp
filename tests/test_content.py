@@ -21,7 +21,7 @@ def photo():
 @pytest.mark.parametrize(
     "args",
     [
-        {"noforwards": True},
+        {"noforwards": True, "ttl_period": 1},
         {"ttl_period": 1},
         {"media": t.MessageMediaPhoto(photo=photo(), ttl_seconds=5)},
         {"media": t.MessageMediaDocument(ttl_seconds=1)},
@@ -31,10 +31,18 @@ def test_restricted(args):
     assert describe(message("never return this", **args)) == {"id": 123, "restricted": True}
 
 
-def test_cached_chat_protection():
-    post = message("private")
-    post._chat = t.Channel(50, "Test", t.ChatPhotoEmpty(), DATE, noforwards=True)
-    assert describe(post) == {"id": 123, "restricted": True}
+@pytest.mark.parametrize("flag_on_chat", [False, True])
+def test_noforwards_keeps_text_links_and_attachment_metadata(flag_on_chat):
+    post = message(
+        "See https://example.test",
+        noforwards=not flag_on_chat,
+        media=t.MessageMediaPhoto(photo=photo()),
+    )
+    post._chat = t.Channel(50, "Test", t.ChatPhotoEmpty(), DATE, noforwards=flag_on_chat)
+    result = describe(post)
+    assert result["text"] == post.raw_text
+    assert result["links"][0]["url"] == "https://example.test"
+    assert result["media"]["type"] == "photo"
 
 
 def test_urls_utf16_hidden_labels_and_plain_text():
