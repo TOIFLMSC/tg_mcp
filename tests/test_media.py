@@ -134,6 +134,7 @@ async def test_stream_limit_and_exact_boundary(tmp_path, monkeypatch):
         (RuntimeError("sensitive detail"), MediaError),
         (asyncio.CancelledError(), asyncio.CancelledError),
         (errors.FloodWaitError(None, capture=45), errors.FloodWaitError),
+        (errors.ChannelPrivateError(None), errors.ChannelPrivateError),
         (OSError("disk error"), OSError),
     ],
 )

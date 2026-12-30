@@ -15,6 +15,8 @@ from filelock import FileLock
 from telethon import TelegramClient, errors
 from telethon.sessions import StringSession
 
+from .client import ReadClient
+
 
 class LoginRequired(Exception):
     pass
@@ -83,7 +85,8 @@ async def exclusive():
 
 @asynccontextmanager
 async def connection(profile: dict, *, login: bool = False):
-    client = TelegramClient(
+    client_type = TelegramClient if login else ReadClient
+    client = client_type(
         StringSession(profile.get("session") or None),
         profile["api_id"],
         profile["api_hash"],
