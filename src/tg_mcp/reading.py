@@ -50,6 +50,8 @@ async def discussion(client, peer, post):
             if (
                 isinstance(group, t.Channel)
                 and group.megagroup
+                and not group.min
+                and group.access_hash is not None
                 and root.peer_id == t.PeerChannel(group.id)
                 and group.id != peer.channel_id
             ):

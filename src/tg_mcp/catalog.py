@@ -76,7 +76,29 @@ class Catalog:
     async def directory(self):
         if (result := self.read("dialogs")) is None:
             result = self.put("dialogs", await discovery.dialogs(await self.api()))
+            # A later page may revoke an entity already collected on an earlier one.
+            self.forget_denied()
         return result
+
+    def forget_denied(self):
+        """Drop only confirmed denials, preserving other rows and their original TTL."""
+        denied = getattr(self.client, "denied", None)
+        if not denied:
+            return
+        marked = {utils.get_peer_id(t.PeerChannel(i)) for i in denied}
+        ids = {f"id:{i}" for i in denied}
+        topics = tuple(f"topics:{i}:" for i in marked)
+        entries = self.state.get("entries", {})
+        for key, entry in list(entries.items()):
+            if key in ids or key.startswith(topics):
+                del entries[key]
+                self.changed = True
+            elif key == "dialogs" or key.startswith("public:"):
+                rows = entry["value"][0] if key == "dialogs" else entry["value"]["chats"]
+                kept = [row for row in rows if row.get("chat", row)["id"] not in marked]
+                if len(kept) != len(rows):
+                    rows[:] = kept
+                    self.changed = True
 
     async def resolve(self, ref):
         target = discovery._reference(ref)
@@ -162,5 +184,6 @@ async def request():
             catalog.changed = True
             raise Cooldown(exc.seconds) from None
         finally:
+            catalog.forget_denied()
             if catalog.changed:
                 session.write_protected(path, state)

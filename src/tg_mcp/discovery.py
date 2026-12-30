@@ -151,6 +151,9 @@ async def find_chats(client, query: str, limit: int = 10, public: bool = False) 
 
     if public:
         result = await client(functions.contacts.SearchRequest(q=query, limit=100))
+        for chat in result.chats:
+            if isinstance(chat, t.ChannelForbidden):
+                hits.pop(utils.get_peer_id(chat), None)
         channels = {c.id: c for c in result.chats if isinstance(c, t.Channel) and _supported(c)}
         for peer in result.results:
             if isinstance(peer, t.PeerChannel):

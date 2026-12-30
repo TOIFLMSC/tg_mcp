@@ -11,6 +11,7 @@ from telethon import errors
 
 from . import media, reading, session
 from .catalog import Cooldown, request
+from .client import ChannelUnavailable
 
 mcp = FastMCP(
     "tg-mcp",
@@ -139,9 +140,14 @@ async def get_post(
                 result["comments"] = await reading.page(
                     client, target.peer, post=target, limit=comments_limit
                 )
-            except (errors.FloodWaitError, errors.FloodPremiumWaitError):
+            except (
+                errors.UnauthorizedError,
+                errors.AuthKeyError,
+                errors.FloodWaitError,
+                errors.FloodPremiumWaitError,
+            ):
                 raise
-            except (reading.ReadError, errors.RPCError):
+            except (reading.ReadError, ChannelUnavailable, errors.RPCError):
                 result["comments_unavailable"] = True
         return result
 
